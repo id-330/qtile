@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<submenu></submenu>
+	<unique-id>1797080278246509-1</unique-id>
+	<command>sh -c &apos;cd &quot;$1&quot; &amp;&amp; exec xterm&apos; sh %f</command>
+	<description>Example for a custom action</description>
+	<range></range>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>printer</icon>
+	<name>Print to G1010</name>
+	<unique-id>1797170000000001</unique-id>
+	<command>/home/ree/.local/bin/cetak-g1010 %F</command>
+	<description>Cetak ke printer G1010 dengan pengaturan</description>
+	<range>*</range>
+	<patterns>*</patterns>
+	<image-files/>
+</action>
+</actions>

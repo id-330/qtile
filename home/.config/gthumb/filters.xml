@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<filters version="1.0">
+  <test op="contains" id="file::name"/>
+  <test value="1048576" op="greater" id="file::size"/>
+  <test value="" op="before" id="file::mtime"/>
+  <test value="" op="before" id="file::ctime"/>
+  <test value="" op="before" id="Time::Changed" display="none"/>
+  <test id="file::type::is_file" display="none"/>
+  <test id="file::type::is_media" display="none"/>
+  <test id="file::type::is_image" display="none"/>
+  <test id="file::type::is_video"/>
+  <test id="file::type::is_audio"/>
+  <test value="" op="before" id="Photo::DateTimeOriginal" display="none"/>
+  <test op="contains" id="general::title" display="none"/>
+  <test op="contains" id="comment::note" display="none"/>
+  <test op="contains" id="comment::place" display="none"/>
+  <test op="contains" id="comment::category" display="none"/>
+  <test value="0" op="equal" id="general::rating" display="none"/>
+  <test value="1.000000" op="equal" id="frame::aspect-ratio" display="none"/>
+  <test id="file::is_visible" display="none"/>
+</filters>

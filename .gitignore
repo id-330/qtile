@@ -1,0 +1,8 @@
+# Sampah runtime
+__pycache__/
+*.pyc
+*.bak
+*.bak[0-9]*
+
+# File pribadi / besar yang sengaja tidak di-backup
+.DS_Store

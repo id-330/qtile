@@ -1,0 +1,9 @@
+[global]
+    origin = bottom-right
+    offset = (10, 44)
+    font = Nunito 10
+    background = "#141414"
+    foreground = "#d0d0d0"
+    frame_color = "#3a3a3a"
+    frame_width = 2
+    corner_radius = 10

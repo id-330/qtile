@@ -1,0 +1,5 @@
+pipewire.service
+pipewire-pulse.service
+pipewire.socket
+pipewire-pulse.socket
+wireplumber.service

@@ -1,0 +1,403 @@
+#!/usr/bin/env python3
+"""Print to G1010: dialog pengaturan, halaman dirakit sebagai JPG, cetak via lp."""
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+PRINTER = "G1010"
+DPI = 600
+MARGIN_MM = 8   # jarak gambar dari tepi kertas
+GAP_MM = 8      # jarak antara 2 gambar
+# kalibrasi A4 dari hasil ukur cetakan: skala dan posisi halaman di kanvas
+SKALA_X = 1.072
+SKALA_Y = 1.028
+POS_X_MM = -5   # makin besar = makin ke kanan
+POS_Y_MM = -3   # makin besar = makin ke bawah
+# A4 hitam di driver ini, jadi dikirim sebagai Letter. Tambah ukuran lain setelah dites.
+SAFE = {"A4": ("w612h936", "A4"), "F4": ("w612h936", "w612h936"), "Letter": ("Letter", "Letter")}
+
+KNOWN = {
+    "a3": (841.89, 1190.55), "a4": (595.28, 841.89), "a5": (419.53, 595.28),
+    "a6": (297.64, 419.53), "b5": (498.9, 708.66),
+    "letter": (612, 792), "legal": (612, 1008),
+}
+
+
+def sh(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True)
+
+
+def notify(msg, long=False):
+    subprocess.Popen(["notify-send", "-t", "7000" if long else "3500",
+                      "Print to " + PRINTER, msg])
+
+
+def paper_pt(name):
+    n = name.lower()
+    if n in KNOWN:
+        return KNOWN[n]
+    m = re.fullmatch(r"w(\d+(?:\.\d+)?)h(\d+(?:\.\d+)?)", n)
+    if m:
+        return float(m[1]), float(m[2])
+    m = re.fullmatch(r"(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)", n)
+    if m:
+        return float(m[1]) * 72, float(m[2]) * 72
+    return None
+
+
+def printer_options():
+    out = sh(["lpoptions", "-p", PRINTER, "-l"]).stdout
+    opts = {}
+    for line in out.splitlines():
+        m = re.match(r"([^/:\s]+)[^:]*:\s*(.*)", line)
+        if m:
+            opts[m[1]] = m[2].split()
+    return opts
+
+
+def paper_choices(opts):
+    names, default = [], None
+    for tok in opts.get("PageSize", []):
+        n = tok.lstrip("*")
+        if re.search(r"borderless|fullbleed|custom", n, re.I) or not paper_pt(n):
+            continue
+        names.append(n)
+        if tok.startswith("*"):
+            default = n
+    if not names:
+        names, default = ["A4", "A5", "A6", "Letter"], "A4"
+    if default in names:
+        names.remove(default)
+        names.insert(0, default)
+    return names, default
+
+
+def image_size(path):
+    r = sh(["magick", path + "[0]", "-auto-orient", "-format", "%w %h", "info:"])
+    try:
+        w, h = map(int, r.stdout.split())
+        return w, h
+    except ValueError:
+        return 1, 1
+
+
+PER_SHEET = ["1", "2", "4", "6", "8"]
+
+
+def ask(count, papers):
+    """Tampilkan dialog, kembalikan dict jawaban atau None kalau dibatalkan."""
+    fields = [
+        ("paper", "Ukuran kertas", papers),
+        ("orient", "Orientasi", ["Otomatis", "Portrait", "Landscape"]),
+        ("scale", "Skala", ["Fit to page (100%)", "90%", "80%", "70%", "60%", "50%"]),
+        ("copies", "Salinan lembar", ["1", "2", "3", "4", "5", "6", "8", "10"]),
+        ("per", "Foto per lembar (tanpa split)", PER_SHEET),
+    ]
+    if count == 2:
+        fields += [
+            ("mode", "Mode 2 foto", ["Cetak terpisah", "Split kiri-kanan"]),
+            ("left", "Split: jumlah kiri", PER_SHEET),
+            ("right", "Split: jumlah kanan", PER_SHEET),
+            ("pos", "Split: posisi", ["Sesuai urutan nama", "Tukar kanan-kiri"]),
+        ]
+    cmd = ["zenity", "--forms", "--title=Print to " + PRINTER,
+           f"--text={count} gambar dipilih", "--separator=|"]
+    for _, label, values in fields:
+        cmd += [f"--add-combo={label}", "--combo-values=" + "|".join(values)]
+    r = sh(cmd)
+    if r.returncode != 0:
+        return None
+    ans = r.stdout.rstrip("\n").split("|")
+    # pilihan yang dibiarkan kosong memakai nilai pertama
+    return {key: (a if a in values else values[0])
+            for (key, _, values), a in zip(fields, ans)}
+
+
+def best_grid(n, rw, rh, iw, ih, gap):
+    """Susunan kolom x baris yang membuat n salinan foto paling besar."""
+    best = None
+    for cols in range(1, n + 1):
+        if n % cols:
+            continue
+        rows = n // cols
+        cw = (rw - gap * (cols - 1)) // cols
+        ch = (rh - gap * (rows - 1)) // rows
+        size = min(cw / iw, ch / ih)
+        if best is None or size > best[0]:
+            best = (size, cols, rows, cw, ch)
+    return best
+
+
+def layout(items, W, H):
+    """items = [(file, jumlah)]. Tiap item mendapat satu kolom selebar sama."""
+    margin = round(MARGIN_MM / 25.4 * DPI)
+    gap = round(GAP_MM / 25.4 * DPI)
+    k = len(items)
+    rw = (W - 2 * margin - gap * (k - 1)) // k
+    rh = H - 2 * margin
+    return [(f, n, margin + i * (rw + gap), margin, gap,
+             best_grid(n, rw, rh, *image_size(f), gap))
+            for i, (f, n) in enumerate(items)]
+
+
+def pick_landscape(items, size_pt):
+    """Pilih orientasi yang membuat foto terkecil di lembar itu paling besar."""
+    pw, ph = (round(v / 72 * DPI) for v in size_pt)
+    portrait = min(x[5][0] for x in layout(items, pw, ph))
+    landscape = min(x[5][0] for x in layout(items, ph, pw))
+    return landscape > portrait
+
+
+def build_page(items, size_pt, landscape, scale, out, canvas=None):
+    pw, ph = (round(v / 72 * DPI) for v in size_pt)
+    W, H = (ph, pw) if landscape else (pw, ph)
+    cmd = ["magick", "-size", f"{W}x{H}", "xc:white"]
+    for i, (f, n, x0, y0, gap, (_, cols, rows, cw, ch)) in enumerate(layout(items, W, H)):
+        # siapkan foto sekali saja, lalu tempel sebanyak n kali
+        cmd += ["(", f + "[0]", "-auto-orient", "-colorspace", "sRGB",
+                "-background", "white", "-alpha", "remove", "-alpha", "off",
+                "-resize", f"{int(cw * scale)}x{int(ch * scale)}",
+                "-write", f"mpr:foto{i}", "+delete", ")"]
+        for j in range(n):
+            row, col = divmod(j, cols)
+            dx = round(x0 + col * (cw + gap) + cw / 2 - W / 2)
+            dy = round(y0 + row * (ch + gap) + ch / 2 - H / 2)
+            cmd += [f"mpr:foto{i}", "-gravity", "center",
+                    "-geometry", f"{dx:+d}{dy:+d}", "-composite"]
+    if landscape:
+        cmd += ["-rotate", "-90"]   # halaman tetap portrait, isinya diputar
+    cmd += ["-units", "PixelsPerInch", "-density", str(DPI), "-quality", "95", out]
+    r = sh(cmd)
+    if r.returncode != 0 or not canvas:
+        return r
+    cw_px, ch_px = (round(v / 72 * DPI) for v in canvas)
+    if (cw_px, ch_px) == (pw, ph):
+        return r
+    # besarkan halaman A4 untuk melawan pengecilan printer, lalu tempel di kanvas
+    nw, nh = round(pw * SKALA_X), round(ph * SKALA_Y)
+    x, y = (round(v / 25.4 * DPI) for v in (POS_X_MM, POS_Y_MM))
+    return sh(["magick", "-size", f"{cw_px}x{ch_px}", "xc:white",
+               "(", out, "-resize", f"{nw}x{nh}!", ")",
+               "-geometry", f"{x:+d}{y:+d}", "-composite",
+               "-units", "PixelsPerInch", "-density", str(DPI), "-quality", "95", out])
+
+
+ROFI_THEME = os.path.expanduser("~/.config/rofi/mono.rasi")
+MENU_FLAG = "/tmp/cetak-g1010-menu"      # ada selama menu rofi terbuka
+HELD_FLAG = "/tmp/cetak-g1010-held"
+CANCEL_FLAG = "/tmp/cetak-g1010-cancelled"
+
+
+def queue():
+    """Daftar id job yang belum selesai di printer ini."""
+    out = sh(["lpstat", "-W", "not-completed", "-o", PRINTER]).stdout
+    return [l.split()[0] for l in out.splitlines() if l.strip()]
+
+
+def printer_off():
+    return "disabled" in sh(["lpstat", "-p", PRINTER]).stdout
+
+
+def queue_status():
+    """Satu baris untuk widget bar: kosong kalau tidak ada antrean."""
+    jobs = queue()
+    if not jobs:
+        return ""
+    if os.path.exists(HELD_FLAG):
+        return f"\U000f042a {len(jobs)} jeda"
+    return f"\U000f042a {len(jobs)}" + (" mati" if printer_off() else "")
+
+
+def menu(cx=None):
+    """Menu rofi: jeda, lanjut, batalkan, aktifkan printer.
+
+    cx = titik tengah (px dari kiri layar) ikon printer; menu muncul tepat di atasnya."""
+    jobs = queue()
+    if not jobs:
+        notify("Tidak ada antrean cetak.")
+        return
+    options = ["Batalkan semua", "Jeda semua", "Lanjutkan semua"]
+    if printer_off():
+        options.append("Aktifkan printer")
+    # posisi: tepat di atas bar, sejajar ikon printer (atau pojok kanan bawah seperti dunst)
+    if cx is None:
+        place = "location: south east; anchor: south east; x-offset: -10px;"
+    else:
+        place = f"location: south west; anchor: south; x-offset: {cx}px;"
+    theme = (f"window {{ {place} y-offset: -44px; }} "
+             "mainbox { children: [ message, listview ]; } "
+             "message { padding: 4px 8px 6px 8px; } "
+             f"listview {{ lines: {len(options)}; }}")
+    cmd = ["rofi", "-dmenu", "-i", "-no-custom", "-p", "Antrean " + PRINTER,
+           "-mesg", f"Antrean {PRINTER}: {len(jobs)} job ({', '.join(jobs)})"]
+    if os.path.exists(ROFI_THEME):
+        cmd += ["-theme", ROFI_THEME]
+    cmd += ["-theme-str", theme]
+    # selama menu terbuka, notifikasi status ditahan supaya tidak menumpuk
+    open(MENU_FLAG, "w").close()
+    try:
+        r = subprocess.run(cmd, input="\n".join(options), capture_output=True, text=True)
+    finally:
+        if os.path.exists(MENU_FLAG):
+            os.remove(MENU_FLAG)
+    pick = r.stdout.strip()
+    if pick == "Batalkan semua":
+        open(CANCEL_FLAG, "w").close()
+        sh(["cancel", "-a", PRINTER])
+    elif pick == "Jeda semua":
+        for j in jobs:
+            sh(["lp", "-i", j, "-H", "hold"])
+        open(HELD_FLAG, "w").close()
+    elif pick == "Lanjutkan semua":
+        for j in jobs:
+            sh(["lp", "-i", j, "-H", "resume"])
+        if os.path.exists(HELD_FLAG):
+            os.remove(HELD_FLAG)
+    elif pick == "Aktifkan printer":
+        r = sh(["cupsenable", PRINTER])
+        if r.returncode != 0:
+            notify("Gagal mengaktifkan printer. Jalankan: sudo cupsenable " + PRINTER, True)
+
+
+def watch(jobs):
+    """Notifikasi status selama job dicetak. Kendali lewat menu rofi (--menu)."""
+    tag = "cetak-" + jobs[0]
+    label = jobs[0] if len(jobs) == 1 else f"{len(jobs)} lembar"
+    for f in (HELD_FLAG, CANCEL_FLAG):
+        if os.path.exists(f):
+            os.remove(f)
+
+    def show(title, body, timeout=5000):
+        # tunggu sampai menu rofi tertutup (maksimal 2 menit)
+        for _ in range(600):
+            # bendera dianggap basi kalau rofi sudah tidak berjalan
+            if not os.path.exists(MENU_FLAG) or sh(["pgrep", "-x", "rofi"]).returncode != 0:
+                break
+            time.sleep(0.2)
+        subprocess.Popen(["notify-send", "-a", "Print to " + PRINTER, "-t", str(timeout),
+                          "-h", "string:x-dunst-stack-tag:" + tag, title, body])
+
+    shown = None
+    while any(j in queue() for j in jobs):
+        held = os.path.exists(HELD_FLAG)
+        state = "held" if held else "off" if printer_off() else "run"
+        if state != shown:
+            shown = state
+            hint = "Buka menu antrean di ikon printer pada bar."
+            if state == "held":
+                show("Dijeda", f"{label} ditahan di antrean. {hint}")
+            elif state == "off":
+                show("Printer mati / tidak terhubung",
+                     f"{label} menunggu di antrean. Nyalakan printer atau batalkan. {hint}")
+            else:
+                show("Sedang mencetak...", f"{label}. {hint}")
+        time.sleep(1)
+
+    if os.path.exists(CANCEL_FLAG):
+        show("Dibatalkan", f"{label} dihapus dari antrean.")
+    else:
+        show("Selesai", f"{label} sudah dikirim ke printer.")
+    for f in (HELD_FLAG, CANCEL_FLAG):
+        if os.path.exists(f):
+            os.remove(f)
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--watch"]:
+        try:
+            watch(args[1:])
+        except Exception:
+            import traceback
+            with open("/tmp/cetak-g1010.log", "a") as f:
+                f.write(time.strftime("%F %T ") + traceback.format_exc())
+        return
+    if args[:1] == ["--menu"]:
+        menu(int(args[1]) if len(args) > 1 and args[1].lstrip("-").isdigit() else None)
+        return
+    if args == ["--status"]:
+        print(queue_status())
+        return
+
+    opts = printer_options()
+    papers, default = list(SAFE), "Letter"
+
+    if args == ["--info"]:
+        print("Ukuran kertas :", " ".join(papers), "(bawaan:", default + ")")
+        return
+
+    files = [os.path.abspath(a) for a in args if os.path.isfile(a)]
+    if not files:
+        notify("Tidak ada file yang dipilih.", True)
+        return
+
+    ans = ask(len(files), papers)
+    if ans is None:
+        return
+    paper, orient = ans["paper"], ans["orient"]
+    scale_txt, copies = ans["scale"], ans["copies"]
+    m = re.search(r"(\d+)%", scale_txt)
+    scale = int(m[1]) / 100 if m else 1.0
+    real, content = SAFE[paper]
+    size = paper_pt(content)
+    canvas = paper_pt(real)
+
+    split = ans.get("mode") == "Split kiri-kanan"
+    if split:
+        items = [(files[0], int(ans["left"])), (files[1], int(ans["right"]))]
+        if ans["pos"].startswith("Tukar"):
+            items.reverse()
+        sheets = [items]
+    else:
+        sheets = [[(f, int(ans["per"]))] for f in files]
+
+    plan = []
+    for items in sheets:
+        if orient == "Otomatis":
+            land = pick_landscape(items, size)
+        else:
+            land = orient == "Landscape"
+        plan.append((items, land))
+
+    # opsi seminimal mungkin, sama seperti tes yang berhasil
+    lp = ["lp", "-d", PRINTER, "-n", copies, "-o", "fit-to-page"]
+    lp += ["-o", f"PageSize={real}"]
+    lp += ["-o", "Resolution=600dpi"]
+
+    ids = []
+    with tempfile.TemporaryDirectory() as d:
+        for i, (group, land) in enumerate(plan):
+            page = os.path.join(d, f"halaman{i}.jpg")
+            r = build_page(group, size, land, scale, page, canvas)
+            if r.returncode != 0 or not os.path.exists(page):
+                notify("Gagal menyiapkan halaman:\n" + r.stderr[:200], True)
+                return
+            if os.environ.get("CETAK_KEEP"):
+                shutil.copy(page, f"/tmp/cetak-last{i}.jpg")
+                continue
+            r = sh(lp + [page])
+            if r.returncode != 0:
+                notify("Gagal mencetak:\n" + r.stderr[:200], True)
+                return
+            m = re.search(r"request id is (\S+)", r.stdout)
+            if m:
+                ids.append(m[1])
+
+    if split:
+        mode = f"split {ans['left']} + {ans['right']}"
+    else:
+        mode = f"{ans['per']} foto per lembar"
+    if ids:
+        # pantau di proses terpisah supaya terminal/dialog tidak menunggu
+        subprocess.Popen([sys.executable, os.path.abspath(__file__), "--watch", *ids],
+                         start_new_session=True, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        notify(f"Dikirim: {paper}, {mode}, {scale_txt}, {copies} salinan")
+
+
+main()

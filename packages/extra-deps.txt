@@ -1,0 +1,14 @@
+# Dependensi runtime yang dibutuhkan config/script tetapi tidak tercatat sebagai paket eksplisit.
+# --needed membuat pacman melewati paket yang sudah terpasang.
+dconf
+ffmpeg
+gtk3
+libnotify
+pciutils
+python-cairocffi
+python-gobject
+rsync
+slop
+xorg-xdpyinfo
+xorg-xprop
+xorg-xrdb

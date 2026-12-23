@@ -1,0 +1,31 @@
+* {
+    background-color: transparent;
+    text-color: #d0d0d0;
+    font: "Nunito 11";
+}
+
+window {
+    width: 340px;
+    background-color: #141414;
+    border: 1px;
+    border-color: #3a3a3a;
+    border-radius: 10px;
+}
+
+mainbox { children: [ inputbar, listview ]; padding: 12px; spacing: 10px; }
+
+inputbar {
+    children: [ textbox-prompt, entry ];
+    spacing: 8px;
+    padding: 4px 6px 12px 6px;
+    border: 0 0 1px 0;
+    border-color: #2e2e2e;
+}
+textbox-prompt { expand: false; str: ">"; }
+entry { placeholder: "typing..."; placeholder-color: #6a6a6a; }
+
+listview { lines: 6; scrollbar: false; spacing: 4px; fixed-height: false; }
+
+element { padding: 7px 8px; border-radius: 5px; }
+element selected { background-color: #2a2a2a; }
+element-text { text-color: #d0d0d0; }

@@ -1,0 +1,28 @@
+! xterm monochrome
+XTerm*decTerminalID: vt340
+XTerm*faceName: JetBrainsMono Nerd Font
+XTerm*faceSize: 11
+XTerm*internalBorder: 10
+XTerm*background: #141414
+XTerm*foreground: #d0d0d0
+XTerm*cursorColor: #d0d0d0
+XTerm*scrollBar: false
+XTerm*selectToClipboard: true
+XTerm*VT100.translations: #override \
+    Ctrl Shift <Key>C: copy-selection(CLIPBOARD) \n\
+    Ctrl Shift <Key>V: insert-selection(CLIPBOARD)
+XTerm*cursorBlink: true
+XTerm*cursorUnderLine: true
+XTerm*highlightColor: #3a3a3a
+XTerm*highlightTextColor: #eeeeee
+XTerm*highlightColorMode: true
+XTerm*highlightReverse: false
+XTerm*saveLines: 10000
+XTerm*color5: #d7af5f
+XTerm*color13: #e5c07b
+XTerm*color1: #d75f5f
+XTerm*color9: #d75f5f
+XTerm*color2: #87d787
+XTerm*color10: #87d787
+XTerm*color4: #5fafff
+XTerm*color12: #5fafff

@@ -1,0 +1,8 @@
+[Default Applications]
+image/png=org.gnome.gthumb.desktop
+image/jpeg=org.gnome.gthumb.desktop
+x-scheme-handler/opencode=ai.opencode.desktop.desktop
+
+[Added Associations]
+image/png=org.gnome.gthumb.desktop;
+image/jpeg=org.gnome.gthumb.desktop;

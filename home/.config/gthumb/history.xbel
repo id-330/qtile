@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xbel version="1.0"
+      xmlns:bookmark="http://www.freedesktop.org/standards/desktop-bookmarks"
+      xmlns:mime="http://www.freedesktop.org/standards/shared-mime-info"
+>
+  <bookmark href="file:///home/ree/Downloads/Pic" added="2026-12-20T08:46:50.228640Z" modified="2026-12-20T08:46:50.228643Z" visited="2026-12-20T08:46:50.228641Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228642Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_14" added="2026-12-20T08:46:50.228644Z" modified="2026-12-20T08:46:50.228645Z" visited="2026-12-20T08:46:50.228644Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228644Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_13" added="2026-12-20T08:46:50.228645Z" modified="2026-12-20T08:46:50.228647Z" visited="2026-12-20T08:46:50.228645Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228646Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_12" added="2026-12-20T08:46:50.228648Z" modified="2026-12-20T08:46:50.228649Z" visited="2026-12-20T08:46:50.228648Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228648Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_10" added="2026-12-20T08:46:50.228649Z" modified="2026-12-20T08:46:50.228650Z" visited="2026-12-20T08:46:50.228649Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228650Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_08" added="2026-12-20T08:46:50.228651Z" modified="2026-12-20T08:46:50.228652Z" visited="2026-12-20T08:46:50.228651Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228651Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/hewan_sapi_domba" added="2026-12-20T08:46:50.228652Z" modified="2026-12-20T08:46:50.228654Z" visited="2026-12-20T08:46:50.228652Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228653Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/hewan_ayam" added="2026-12-20T08:46:50.228655Z" modified="2026-12-20T08:46:50.228656Z" visited="2026-12-20T08:46:50.228655Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228655Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/hewan_anjing" added="2026-12-20T08:46:50.228656Z" modified="2026-12-20T08:46:50.228657Z" visited="2026-12-20T08:46:50.228656Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228657Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_01" added="2026-12-20T08:46:50.228658Z" modified="2026-12-20T08:46:50.228659Z" visited="2026-12-20T08:46:50.228658Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228658Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/ppp/npc/pack_01" added="2026-12-20T08:46:50.228659Z" modified="2026-12-20T08:46:50.228660Z" visited="2026-12-20T08:46:50.228659Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228660Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_00" added="2026-12-20T08:46:50.228661Z" modified="2026-12-20T08:46:50.228662Z" visited="2026-12-20T08:46:50.228661Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228661Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_05" added="2026-12-20T08:46:50.228662Z" modified="2026-12-20T08:46:50.228663Z" visited="2026-12-20T08:46:50.228662Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228663Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_07" added="2026-12-20T08:46:50.228664Z" modified="2026-12-20T08:46:50.228664Z" visited="2026-12-20T08:46:50.228664Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228664Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+  <bookmark href="file:///home/ree/Documents/npc/pack_06" added="2026-12-20T08:46:50.228665Z" modified="2026-12-20T08:46:50.228666Z" visited="2026-12-20T08:46:50.228665Z">
+    <info>
+      <metadata owner="http://freedesktop.org">
+        <bookmark:applications>
+          <bookmark:application name="gthumb" exec="&apos;gthumb %u&apos;" modified="2026-12-20T08:46:50.228665Z" count="1"/>
+        </bookmark:applications>
+        <bookmark:private/>
+      </metadata>
+    </info>
+  </bookmark>
+</xbel>

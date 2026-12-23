@@ -1,0 +1,11 @@
+[Print Settings]
+scale=50
+number-up=1
+n-copies=1
+reverse=false
+output-uri=file:///home/ree/Downloads/438beabe4037107749aff9e6973facaf.jpg.pdf
+page-set=all
+printer=Print to File
+print-pages=all
+collate=false
+output-file-format=pdf

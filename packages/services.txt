@@ -1,0 +1,10 @@
+NetworkManager.service
+NetworkManager-dispatcher.service
+NetworkManager-wait-online.service
+bluetooth.service
+cronie.service
+cups.path
+cups.service
+cups.socket
+ly@tty1.service
+systemd-timesyncd.service

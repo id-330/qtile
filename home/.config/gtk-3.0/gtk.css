@@ -1,0 +1,126 @@
+@define-color window_bg_color #141414;
+@define-color view_bg_color #141414;
+@define-color headerbar_bg_color #141414;
+@define-color sidebar_bg_color #141414;
+@define-color popover_bg_color #141414;
+@define-color dialog_bg_color #141414;
+@define-color card_bg_color #1c1c1c;
+menu, .context-menu {
+  background-color: #141414;
+  border: 1px solid #3a3a3a;
+}
+menu, .context-menu {
+  background-color: #141414;
+  border: 1px solid #3a3a3a;
+  border-radius: 10px;
+  padding: 8px;
+  font-family: "Nunito";
+  font-size: 11pt;
+}
+menu menuitem {
+  color: #d0d0d0;
+  padding: 6px 8px;
+  border-radius: 5px;
+}
+menu menuitem:hover {
+  background-color: #2a2a2a;
+}
+menu separator {
+  background-color: #2e2e2e;
+  margin: 6px 0;
+}
+menu, .context-menu {
+  padding: 4px;
+  font-size: 10pt;
+}
+menu menuitem {
+  min-height: 0;
+  padding: 3px 6px;
+}
+menu separator {
+  margin: 3px 0;
+}
+menu, .context-menu {
+  border-width: 2px;
+}
+menu, .context-menu {
+  border-width: 1px;
+}
+treeview.view:selected, treeview.view:selected:focus,
+.view:selected, .view:selected:focus,
+iconview:selected, .sidebar row:selected {
+  background-color: #34495e;
+  color: #eeeeee;
+}
+@define-color window_backdrop_color #141414;
+@define-color view_backdrop_color #141414;
+@define-color headerbar_backdrop_color #141414;
+@define-color sidebar_backdrop_color #141414;
+filechooser, filechooser:backdrop,
+filechooser placessidebar, filechooser placessidebar list,
+filechooser placessidebar:backdrop list,
+filechooser actionbar, filechooser .path-bar-box {
+  background-color: #141414;
+}
+
+/* Warna aksen */
+@define-color accent_bg_color #2F4F4F;
+@define-color theme_selected_bg_color #2F4F4F;
+@define-color theme_selected_fg_color #ffffff;
+
+/* Seleksi teks (blok) di address bar & kolom input */
+entry selection,
+entry text selection,
+textview text selection,
+label selection {
+  background-color: #4a6785;
+  color: #ffffff;
+}
+
+
+
+
+/* Tombol path bar saat aktif */
+button:checked {
+  background-color: #34495e;
+  color: #ffffff;
+}
+
+/* Baris file/folder terpilih & terfokus di Thunar */
+treeview.view:selected,
+treeview.view:selected:focus,
+.view:selected,
+.view:selected:focus,
+iconview:selected,
+iconview:selected:focus {
+  background-color: #2F4F4F;
+  color: #ffffff;
+}
+
+/* Baris file saat disorot mouse */
+treeview.view:hover {
+  background-color: #1f3030;
+}
+
+/* Garis fokus pada file */
+treeview.view:focus,
+iconview:focus {
+  outline-color: #4f7a7a;
+  outline-width: 1px;
+  outline-style: solid;
+  outline-offset: -1px;
+}
+
+/* File/folder terpilih saat disorot mouse atau jendela tidak fokus */
+treeview.view:selected:hover,
+treeview.view:selected:focus:hover,
+treeview.view:selected:backdrop,
+.view:selected:hover,
+.view:selected:focus:hover,
+.view:selected:backdrop,
+iconview:selected:hover,
+iconview:selected:focus:hover,
+iconview:selected:backdrop {
+  background-color: #2F4F4F;
+  color: #ffffff;
+}
