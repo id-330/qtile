@@ -20,7 +20,7 @@ def autostart():
 @hook.subscribe.client_managed
 def center_floating(window):
     if window.floating:
-       window.center()
+        window.center()
 
 @hook.subscribe.client_focus
 def raise_floating(window):
@@ -46,6 +46,92 @@ shot = '~/Pictures/Screenshots/$(date +%F_%H-%M-%S).png'
 def sh(cmd):
     """Jalankan perintah lewat bash, sehingga ~ dan $(...) bekerja."""
     return lazy.spawn(["bash", "-c", cmd])
+
+
+# ---------- workspace per monitor (ala i3) ----------
+# Tiap workspace "ingat" monitor tempat dia terakhir tampil. Pindah ke
+# workspace yang sedang tampil di monitor lain hanya memindahkan fokus ke
+# monitor itu; workspace tidak lagi menarik/menukar isi monitor.
+_workspace_home = {}
+
+
+def _remember_home(qtile):
+    for scr in qtile.screens:
+        if scr.group is not None:
+            _workspace_home[scr.group.name] = scr.index
+
+
+def _home_of(group, qtile):
+    if group.screen is not None:
+        _workspace_home[group.name] = group.screen.index
+        return group.screen.index
+    idx = _workspace_home.get(group.name)
+    if idx is not None and 0 <= idx < len(qtile.screens):
+        return idx
+    return qtile.current_screen.index
+
+
+def _switch_group(qtile, name):
+    """Mod+N: tampilkan workspace N di monitor asalnya (atau monitor aktif)."""
+    group = qtile.groups_map[name]
+    _remember_home(qtile)
+    idx = _home_of(group, qtile)
+    if group.screen is not None:
+        qtile.focus_screen(idx, warp=True)
+        return
+    group.toscreen(idx)
+    _workspace_home[name] = idx
+    qtile.focus_screen(idx, warp=True)
+
+
+def _move_to_group(qtile, name):
+    """Mod+Shift+N: kirim jendela aktif ke workspace N, di monitor mana pun."""
+    win = qtile.current_window
+    if win is None:
+        return
+    group = qtile.groups_map[name]
+    if win.group is group:
+        return
+    _remember_home(qtile)
+    idx = _home_of(group, qtile)
+    was_floating = win.floating
+    win.togroup(name)
+    if group.screen is None:
+        group.toscreen(idx)
+    if was_floating:
+        win.center()
+    if group.screen is not None:
+        _workspace_home[name] = group.screen.index
+        qtile.focus_screen(group.screen.index, warp=False)
+
+
+def _move_to_screen(qtile, index, win=None):
+    """Pindahkan jendela ke monitor `index` (grup yang sedang aktif di sana)."""
+    win = win or qtile.current_window
+    if win is None or not (0 <= index < len(qtile.screens)):
+        return
+    _remember_home(qtile)
+    was_floating = win.floating
+    win.toscreen(index)
+    if was_floating:
+        win.center()
+    qtile.focus_screen(index, warp=False)
+
+
+def _move_or_shuffle(qtile, direction):
+    """Mod+Shift+Left/Right: jendela floating pindah monitor, tiled di-shuffle."""
+    win = qtile.current_window
+    screens = qtile.screens
+    if win is not None and win.floating and len(screens) > 1:
+        cur = win.group.screen if win.group and win.group.screen else qtile.current_screen
+        idx = screens.index(cur)
+        _move_to_screen(qtile, (idx + direction) % len(screens), win)
+    elif direction < 0:
+        qtile.current_layout.shuffle_left()
+    else:
+        qtile.current_layout.shuffle_right()
+
+
 keys = [
     # A list of available commands that can be bound to keys can be found
     # at https://docs.qtile.org/en/latest/manual/config/lazy.html
@@ -57,8 +143,8 @@ keys = [
     Key([mod], "space", lazy.layout.next(), desc="Move window focus to other window"),
     # Move windows between left/right columns or move up/down in current stack.
     # Moving out of range in Columns layout will create new column.
-    Key([mod, "shift"], "Left", lazy.layout.shuffle_left(), desc="Move window to the left"),
-    Key([mod, "shift"], "Right", lazy.layout.shuffle_right(), desc="Move window to the right"),
+    Key([mod, "shift"], "Left", lazy.function(_move_or_shuffle, -1), desc="Shuffle kiri / floating pindah ke monitor kiri"),
+    Key([mod, "shift"], "Right", lazy.function(_move_or_shuffle, 1), desc="Shuffle kanan / floating pindah ke monitor kanan"),
     Key([mod, "shift"], "Down", lazy.layout.shuffle_down(), desc="Move window down"),
     Key([mod, "shift"], "Up", lazy.layout.shuffle_up(), desc="Move window up"),
     # Grow windows. If current window is on the edge of screen and direction
@@ -123,29 +209,25 @@ for vt in range(1, 8):
     )
 
 
-groups = [Group(i) for i in "12345"]
+groups = [Group(i) for i in "1234567890"]
 
 for i in groups:
     keys.extend(
         [
-            # mod + group number = switch to group
+            # mod + angka = tampilkan workspace itu (di monitor asalnya)
             Key(
                 [mod],
                 i.name,
-                lazy.group[i.name].toscreen(),
-                desc=f"Switch to group {i.name}",
+                lazy.function(_switch_group, i.name),
+                desc=f"Workspace {i.name}",
             ),
-            # mod + shift + group number = switch to & move focused window to group
+            # mod + shift + angka = kirim jendela aktif ke workspace itu
             Key(
                 [mod, "shift"],
                 i.name,
-                lazy.window.togroup(i.name, switch_group=True),
-                desc=f"Switch to & move focused window to group {i.name}",
+                lazy.function(_move_to_group, i.name),
+                desc=f"Kirim jendela ke workspace {i.name}",
             ),
-            # Or, use below if you prefer not to switch to that group.
-            # # mod + shift + group number = move focused window to group
-            # Key([mod, "shift"], i.name, lazy.window.togroup(i.name),
-            #     desc="move focused window to group {}".format(i.name)),
         ]
     )
 
@@ -247,7 +329,7 @@ mouse = [
 dgroups_key_binder = None
 dgroups_app_rules = []  # type: list
 follow_mouse_focus = True
-bring_front_click = False
+bring_front_click = True
 floats_kept_above = True
 cursor_warp = False
 floating_layout = layout.Floating(
@@ -266,7 +348,7 @@ floating_layout = layout.Floating(
         Match(wm_class=re.compile(r"(?i)file-?roller")),
         Match(title="Compress"),
         Match(title="Extract"),
-        Match(title=re.compile(r"(?i)sign[ -]?in|log[ -]?in|masuk|login")),	
+        Match(title=re.compile(r"(?i)sign[ -]?in|log[ -]?in|masuk|login")),
 ]
 )
 auto_fullscreen = True
@@ -301,6 +383,7 @@ idle_inhibitors = []  # type: list
 # We choose LG3D to maximize irony: it is a 3D non-reparenting WM written in
 # java that happens to be on java's whitelist.
 wmname = "LG3D"
-from mybar import screens
-from mybar import volume_keys
+from mybar import generate_screens, volume_keys
+# layar dibuat otomatis oleh generate_screens: satu bar per monitor
+screens = []
 keys.extend(volume_keys)

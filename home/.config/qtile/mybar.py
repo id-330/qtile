@@ -174,11 +174,11 @@ def app(icon, cmd):
                           padding=7, mouse_callbacks=run(cmd))
 
 
-# nama wm_class: (widget, warna saat aplikasinya terbuka)
+# nama wm_class: (ikon, perintah, warna saat aplikasinya terbuka)
 APPS = {
-    "xterm": (app("\uf120", "xterm"), "#87d787"),
-    "firefox": (app("\U000f0239", "firefox"), "#ff8c42"),
-    "thunar": (app("\U000f024b", "thunar"), "#5fafff"),
+    "xterm": ("\uf120", "xterm", "#87d787"),
+    "firefox": ("\U000f0239", "firefox", "#ff8c42"),
+    "thunar": ("\U000f024b", "thunar", "#5fafff"),
 }
 
 calendar_popup = None
@@ -194,19 +194,7 @@ def toggle_calendar():
         calendar_popup = subprocess.Popen(["python3", script])
 
 
-clock = text(widget.Clock, format="%a, %b %d  %H:%M",
-             mouse_callbacks={"Button1": toggle_calendar})
-cpu = text(widget.CPU, format="\U000f0ee0 {load_percent:.0f}%")
-ram = text(widget.Memory, format="\U000f035b {MemPercent:.0f}%")
-gpu = text(widget.GenPollText, func=gpu_temp, update_interval=5, fmt="\U000f050f {}")
-# scroll naik/turun = volume, klik kiri = mute
 sink = "@DEFAULT_AUDIO_SINK@"
-vol = text(widget.GenPollText, func=volume, update_interval=1, fmt="\U000f057e {}",
-           mouse_callbacks={
-               "Button1": wpctl("set-mute", sink, "toggle"),
-               "Button4": wpctl("set-volume", "-l", "1.0", sink, "5%+"),
-               "Button5": wpctl("set-volume", sink, "5%-"),
-           })
 # tombol volume keyboard
 volume_keys = [
     Key([], "XF86AudioRaiseVolume",
@@ -224,8 +212,7 @@ volume_keys = [
         lazy.function(wpctl("set-mute", sink, "toggle"))),
 ]
 
-power = widget.Image(filename=make_power_icon(), margin=4, margin_x=8,
-                     mouse_callbacks=run("bash ~/.config/rofi/powermenu.sh"))
+POWER_ICON = make_power_icon()
 
 def rec_status():
     """Tampil '● REC mm:ss' saat merekam, kosong kalau tidak."""
@@ -244,9 +231,6 @@ def rec_status():
     return f" {dot} REC {clock_txt} "
 
 
-rec = widget.GenPollText(func=rec_status, update_interval=1, font=FONT, fontsize=12,
-                         foreground="#ff5f5f", padding=0)
-
 def printer_queue():
     """Kosong kalau tidak ada antrean cetak; klik untuk membuka menu rofi."""
     try:
@@ -263,53 +247,87 @@ def printer_queue():
 
 
 def printer_menu():
-    """Buka menu antrean rofi tepat di atas ikon printer."""
+    """Buka menu antrean rofi tepat di atas ikon printer di layar aktif."""
     script = os.path.expanduser("~/.local/bin/cetak-g1010")
     try:
         scr = qtile.current_screen
-        cx = printer.bar.x + printer.offsetx + printer.width // 2 - scr.x
+        b = scr.bottom
+        printer = next(w for w in b.widgets if getattr(w, "_is_printer", False))
+        cx = b.x + printer.offsetx + printer.width // 2 - scr.x
         cx = max(180, min(cx, scr.width - 180))  # menu lebarnya 340px
         qtile.spawn(f"{script} --menu {cx}")
     except Exception:
         qtile.spawn(f"{script} --menu")
 
 
-printer = widget.GenPollText(
-    func=printer_queue, update_interval=2, font=FONT, fontsize=12, foreground=FG,
-    padding=8, mouse_callbacks={"Button1": printer_menu})
+def make_widgets():
+    """Buat satu set widget baru; tiap bar butuh instance widget sendiri."""
+    clock = text(widget.Clock, format="%a, %b %d  %H:%M",
+                 mouse_callbacks={"Button1": toggle_calendar})
+    cpu = text(widget.CPU, format="\U000f0ee0 {load_percent:.0f}%")
+    ram = text(widget.Memory, format="\U000f035b {MemPercent:.0f}%")
+    gpu = text(widget.GenPollText, func=gpu_temp, update_interval=5, fmt="\U000f050f {}")
+    # scroll naik/turun = volume, klik kiri = mute
+    vol = text(widget.GenPollText, func=volume, update_interval=1, fmt="\U000f057e {}",
+               mouse_callbacks={
+                   "Button1": wpctl("set-mute", sink, "toggle"),
+                   "Button4": wpctl("set-volume", "-l", "1.0", sink, "5%+"),
+                   "Button5": wpctl("set-volume", sink, "5%-"),
+               })
+    rec = widget.GenPollText(func=rec_status, update_interval=1, font=FONT, fontsize=12,
+                             foreground="#ff5f5f", padding=0)
+    printer = widget.GenPollText(
+        func=printer_queue, update_interval=2, font=FONT, fontsize=12, foreground=FG,
+        padding=8, mouse_callbacks={"Button1": printer_menu})
+    printer._is_printer = True
+    power = widget.Image(filename=POWER_ICON, margin=4, margin_x=8,
+                         mouse_callbacks=run("bash ~/.config/rofi/powermenu.sh"))
 
-widgets = [
-    widget.CurrentLayout(mode="icon", custom_icon_paths=[ICON_DIR], scale=0.6, padding=8),
-    sep(),
-    # tanpa kotak latar: hanya angka aktif yang berwarna
-    widget.GroupBox(font=FONT, fontsize=13, highlight_method="text",
-                    this_current_screen_border="#F8F8FF",
-                    active=DIM, inactive=DIM, borderwidth=2),
-    sep(),
-    *(w for w, _ in APPS.values()),
-    widget.Prompt(font=FONT, fontsize=12, foreground=FG),
-    widget.Spacer(),
-    clock,
-    widget.Spacer(),
-    rec,
-    printer,
-    tooltip(cpu, "CPU", cpu_info),
-    tooltip(ram, "RAM", ram_info),
-    tooltip(gpu, "GPU", gpu_info),
-    vol,
-    text(widget.GenPollText, func=network, update_interval=5),
-    power,
-]
+    app_widgets = []
+    for wm_class, (icon, cmd, color) in APPS.items():
+        w = app(icon, cmd)
+        w._wm_class = wm_class
+        w._active_color = color
+        app_widgets.append(w)
 
-screens = [
-    Screen(
-        bottom=bar.Bar(widgets, 28, background=BG, margin=[0, 6, 6, 6],
+    return [
+        widget.CurrentLayout(mode="icon", custom_icon_paths=[ICON_DIR], scale=0.6, padding=8),
+        sep(),
+        # tanpa kotak latar: hanya angka aktif yang berwarna
+        widget.GroupBox(font=FONT, fontsize=13, highlight_method="text",
+                        this_current_screen_border="#F8F8FF",
+                        active=DIM, inactive=DIM, borderwidth=2),
+        sep(),
+        *app_widgets,
+        widget.Prompt(font=FONT, fontsize=12, foreground=FG),
+        widget.Spacer(),
+        clock,
+        widget.Spacer(),
+        rec,
+        printer,
+        tooltip(cpu, "CPU", cpu_info),
+        tooltip(ram, "RAM", ram_info),
+        tooltip(gpu, "GPU", gpu_info),
+        vol,
+        text(widget.GenPollText, func=network, update_interval=5),
+        power,
+    ]
+
+
+def make_screen():
+    """Satu layar lengkap dengan bar dan wallpaper sendiri."""
+    return Screen(
+        bottom=bar.Bar(make_widgets(), 28, background=BG, margin=[0, 6, 6, 6],
                        border_width=0, border_color="#3a3a3a"),
         background="#000000",
         wallpaper=os.path.expanduser("~/Pictures/Wallpaper/wp.png"),
         wallpaper_mode="fill",
-    ),
-]
+    )
+
+
+def generate_screens(output_info):
+    """Dipanggil Qtile: buat satu layar per monitor (termasuk saat hotplug)."""
+    return [make_screen() for _ in output_info]
 
 
 # ---------- warna ikon mengikuti aplikasi yang terbuka ----------
@@ -322,9 +340,15 @@ def refresh(closed=None):
         get_class = getattr(win, "get_wm_class", None)
         if get_class:
             opened.update(c.lower() for c in (get_class() or []))
-    for name, (w, color) in APPS.items():
-        if getattr(w, "configured", False):
-            w.foreground = color if name in opened else FG
+    for scr in qtile.screens:
+        b = getattr(scr, "bottom", None)
+        if not b:
+            continue
+        for w in b.widgets:
+            wm_class = getattr(w, "_wm_class", None)
+            if not wm_class or not getattr(w, "configured", False):
+                continue
+            w.foreground = w._active_color if wm_class in opened else FG
             w.layout.colour = w.foreground
             w.draw()
 
