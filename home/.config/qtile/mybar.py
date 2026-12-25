@@ -174,6 +174,78 @@ def app(icon, cmd):
                           padding=7, mouse_callbacks=run(cmd))
 
 
+class PacGroupBox(widget.GroupBox):
+    """GroupBox ala Pac-Man untuk workspace milik monitor ini saja.
+    Workspace aktif ditandai titik putih di bawah ikonnya."""
+
+    @property
+    def groups(self):
+        screen = getattr(self.bar, "screen", None)
+        if screen is None:
+            return []
+        return [
+            g for g in self.qtile.groups
+            if getattr(g, "screen_affinity", None) == screen.index and g.label
+        ]
+
+    def go_to_group(self, group):
+        if group is not None:
+            self.bar.screen.set_group(group, warp=False)
+
+    def next_group(self):
+        gs = self.groups
+        if not gs:
+            return
+        try:
+            i = gs.index(self.bar.screen.group)
+        except ValueError:
+            i = -1
+        self.go_to_group(gs[(i + 1) % len(gs)])
+
+    def prev_group(self):
+        gs = self.groups
+        if not gs:
+            return
+        try:
+            i = gs.index(self.bar.screen.group)
+        except ValueError:
+            i = 0
+        self.go_to_group(gs[(i - 1) % len(gs)])
+
+    def draw(self):
+        self.drawer.clear(self.background or self.bar.background)
+        offset = self.margin_x
+        current = self.bar.screen.group.name if self.bar.screen.group else None
+        for g in self.groups:
+            bw = self.box_width([g])
+
+            if self.group_has_urgent(g):
+                text_color = self.urgent_text
+            elif g.windows:
+                text_color = self.active
+            else:
+                text_color = self.inactive
+
+            dot_color = None
+            if current == g.name:
+                # workspace yang sedang tampil di monitor ini
+                text_color = "#f5f5f5"
+                dot_color = "#ffffff"
+
+            self.drawbox(offset, g.label, None, text_color, width=bw)
+
+            if dot_color:
+                ctx = self.drawer.ctx
+                ctx.save()
+                self.drawer.set_source_rgb(dot_color)
+                ctx.arc(offset + bw / 2, self.bar.size - 3.5, 1.5, 0, 2 * pi)
+                ctx.fill()
+                ctx.restore()
+
+            offset += bw + self.spacing
+        self.draw_at_default_position()
+
+
 # nama wm_class: (ikon, perintah, warna saat aplikasinya terbuka)
 APPS = {
     "xterm": ("\uf120", "xterm", "#87d787"),
@@ -293,10 +365,16 @@ def make_widgets():
     return [
         widget.CurrentLayout(mode="icon", custom_icon_paths=[ICON_DIR], scale=0.6, padding=8),
         sep(),
-        # tanpa kotak latar: hanya angka aktif yang berwarna
-        widget.GroupBox(font=FONT, fontsize=13, highlight_method="text",
-                        this_current_screen_border="#F8F8FF",
-                        active=DIM, inactive=DIM, borderwidth=2),
+        # workspace ala Pac-Man: Pac-Man (kuning) + pelet;
+        # yang aktif ditandai titik putih di bawahnya (tanpa pil)
+        PacGroupBox(
+            font=FONT, fontsize=13, markup=True, rounded=False, disable_drag=True,
+            borderwidth=0, padding_x=6, padding_y=0, margin_x=2, spacing=2,
+            active="#b0b0b0",    # workspace tersembunyi yang ada isinya
+            inactive="#555555",  # workspace tersembunyi yang kosong
+            urgent_text="#ff5f5f", urgent_border="#ff5f5f",
+            use_mouse_wheel=True,
+        ),
         sep(),
         *app_widgets,
         widget.Prompt(font=FONT, fontsize=12, foreground=FG),

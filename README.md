@@ -42,7 +42,7 @@ Opsi lain:
 
 | Path | Isi |
 |---|---|
-| `home/.config/qtile/` | `config.py` (keybinding, autostart, layout), `mybar.py` (bar, widget, volume, printer, REC), `kalender.py`, `screenshot.py`, `record.sh`, ikon layout |
+| `home/.config/qtile/` | `config.py` (keybinding, autostart, layout, workspace per monitor), `mybar.py` (bar, widget, volume, printer, REC), `display_setup.py` (DVI primary kiri + HDMI kanan), `kalender.py`, `screenshot.py`, `record.sh`, ikon layout |
 | `home/.config/rofi/` | launcher `mono.rasi` + `powermenu.sh` |
 | `home/.config/dunst/` | notifikasi |
 | `home/.config/picom/` | compositor (sudut membulat, vsync) |
@@ -57,6 +57,13 @@ Opsi lain:
 | `scripts/setup-printer.sh` | helper opsional daftarkan ulang printer G1010 |
 | `install.sh` | installer restore |
 | `backup.sh` | sinkronkan perubahan config terbaru dari `$HOME` ke repo |
+
+## Dual monitor
+
+- **Monitor utama (DVI-D-0, primary, kiri):** 6 workspace, `Super + 1..6`.
+- **Monitor kedua (HDMI-A-0, kanan):** 4 workspace, `Super + 1..4` saat fokus/aktif di monitor itu.
+- Tiap monitor punya set workspace sendiri (`screen_affinity`), jadi pindah workspace di satu monitor tidak mengubah workspace monitor lain.
+- `display_setup.py` otomatis mengatur DVI sebagai primary di `(0,0)` dan HDMI di sebelah kanannya memakai XRandR lewat `xcffib` (tidak perlu paket `xorg-xrandr`). Kalau bukan pasangan DVI+HDMI, script tidak mengubah tata letak.
 
 ## Keybinding Qtile (Mod = Super/Windows)
 
@@ -73,8 +80,10 @@ Opsi lain:
 | `Super + Ctrl + R` | reload config Qtile |
 | `Super + Ctrl + Q` | shutdown Qtile |
 | `Super + Tab` | ganti layout |
-| `Super + 1..5` / `Super + Shift + 1..5` | pindah group / pindah group + bawa jendela |
-| `Super + panah` | pindah fokus; `Super + Shift + panah` geser jendela; `Super + Ctrl + panah` resize |
+| `Super + 1..6` | ganti workspace di monitor utama (DVI); di monitor kedua (HDMI) berlaku `Super + 1..4` |
+| `Super + Shift + 1..6` | kirim jendela aktif ke workspace monitor yang sedang aktif (DVI 1..6, HDMI 1..4) |
+| `Super + Shift + kiri/kanan` | pindahkan jendela aktif (tiled/floating) ke monitor sebelah |
+| `Super + panah` | pindah fokus; `Super + Shift + atas/bawah` geser jendela dalam layout; `Super + Ctrl + panah` resize |
 | `Print` | screenshot fullscreen, simpan ke `~/Pictures/Screenshots` |
 | `Super + Ctrl + Print` | screenshot fullscreen setelah delay 5 detik |
 | `Ctrl + Print` | pilih area screenshot, salin ke clipboard |

@@ -11,6 +11,14 @@ from libqtile.utils import guess_terminal
 import subprocess
 from libqtile import hook
 
+# Pastikan monitor DVI jadi primary di kiri dan HDMI di kanannya sebelum Qtile
+# membaca daftar layar. Tanpa ini Xorg bisa menaruh HDMI di index 0.
+try:
+    from display_setup import ensure_layout
+    ensure_layout()
+except Exception:
+    pass
+
 @hook.subscribe.startup_once
 def autostart():
     subprocess.Popen(['/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1'])
@@ -48,88 +56,122 @@ def sh(cmd):
     return lazy.spawn(["bash", "-c", cmd])
 
 
-# ---------- workspace per monitor (ala i3) ----------
-# Tiap workspace "ingat" monitor tempat dia terakhir tampil. Pindah ke
-# workspace yang sedang tampil di monitor lain hanya memindahkan fokus ke
-# monitor itu; workspace tidak lagi menarik/menukar isi monitor.
-_workspace_home = {}
+# ---------- workspace terpisah per monitor ----------
+# Monitor utama (DVI, layar 0): 6 workspace (Mod+1..6).
+# Monitor kedua (HDMI, layar 1): 4 workspace (Mod+1..4 di monitor itu).
+# Grup diikat ke layarnya lewat screen_affinity, jadi workspace satu monitor
+# tidak pernah berpindah/menarik workspace monitor lain.
+PRIMARY_WORKSPACES = ("1", "2", "3", "4", "5", "6")
+SECONDARY_WORKSPACES = ("7", "8", "9", "0")
+WORKSPACES_BY_SCREEN = (PRIMARY_WORKSPACES, SECONDARY_WORKSPACES)
+WORKSPACE_KEY_ORDER = "1234567890"
 
 
-def _remember_home(qtile):
-    for scr in qtile.screens:
-        if scr.group is not None:
-            _workspace_home[scr.group.name] = scr.index
+def _allowed_workspaces(screen_index):
+    if 0 <= screen_index < len(WORKSPACES_BY_SCREEN):
+        return WORKSPACES_BY_SCREEN[screen_index]
+    return ()
 
 
-def _home_of(group, qtile):
-    if group.screen is not None:
-        _workspace_home[group.name] = group.screen.index
-        return group.screen.index
-    idx = _workspace_home.get(group.name)
-    if idx is not None and 0 <= idx < len(qtile.screens):
-        return idx
-    return qtile.current_screen.index
+def _workspace_for(screen, key):
+    """Nama grup untuk tombol angka `key` di monitor `screen`."""
+    allowed = _allowed_workspaces(screen.index)
+    if not allowed:
+        return None
+    try:
+        pos = WORKSPACE_KEY_ORDER.index(str(key))
+    except ValueError:
+        return None
+    if pos >= len(allowed):
+        return None
+    return allowed[pos]
 
 
-def _switch_group(qtile, name):
-    """Mod+N: tampilkan workspace N di monitor asalnya (atau monitor aktif)."""
-    group = qtile.groups_map[name]
-    _remember_home(qtile)
-    idx = _home_of(group, qtile)
-    if group.screen is not None:
-        qtile.focus_screen(idx, warp=True)
+def _switch_workspace(qtile, key):
+    """Mod+angka: ganti workspace di monitor yang sedang aktif saja."""
+    scr = qtile.current_screen
+    name = _workspace_for(scr, key)
+    if not name:
         return
-    group.toscreen(idx)
-    _workspace_home[name] = idx
-    qtile.focus_screen(idx, warp=True)
+    group = qtile.groups_map.get(name)
+    if group is None or group is scr.group:
+        return
+    # Jangan mencuri grup yang (karena satu hal) sedang tampil di monitor lain.
+    if group.screen is not None and group.screen is not scr:
+        return
+    scr.set_group(group, warp=False)
 
 
-def _move_to_group(qtile, name):
-    """Mod+Shift+N: kirim jendela aktif ke workspace N, di monitor mana pun."""
+def _move_window_to_workspace(qtile, key):
+    """Mod+Shift+angka: kirim jendela aktif ke workspace monitor ini."""
     win = qtile.current_window
     if win is None:
         return
-    group = qtile.groups_map[name]
-    if win.group is group:
+    scr = qtile.current_screen
+    name = _workspace_for(scr, key)
+    if not name:
         return
-    _remember_home(qtile)
-    idx = _home_of(group, qtile)
-    was_floating = win.floating
+    group = qtile.groups_map.get(name)
+    if group is None or win.group is group:
+        return
     win.togroup(name)
-    if group.screen is None:
-        group.toscreen(idx)
-    if was_floating:
-        win.center()
-    if group.screen is not None:
-        _workspace_home[name] = group.screen.index
-        qtile.focus_screen(group.screen.index, warp=False)
 
 
-def _move_to_screen(qtile, index, win=None):
-    """Pindahkan jendela ke monitor `index` (grup yang sedang aktif di sana)."""
+def _move_window_to_screen(qtile, index, win=None):
+    """Pindahkan jendela ke monitor `index` (ke workspace yang aktif di sana)."""
     win = win or qtile.current_window
     if win is None or not (0 <= index < len(qtile.screens)):
         return
-    _remember_home(qtile)
-    was_floating = win.floating
+    target = qtile.screens[index]
+    if target.group is None:
+        return
+    if win.group is target.group:
+        return
     win.toscreen(index)
-    if was_floating:
-        win.center()
+    target.group.focus(win, warp=False)
     qtile.focus_screen(index, warp=False)
 
 
-def _move_or_shuffle(qtile, direction):
-    """Mod+Shift+Left/Right: jendela floating pindah monitor, tiled di-shuffle."""
+def _move_window_to_adjacent_screen(qtile, direction):
+    """Mod+Shift+Left/Right: pindahkan jendela aktif (tiled/floating) ke monitor sebelah."""
     win = qtile.current_window
-    screens = qtile.screens
-    if win is not None and win.floating and len(screens) > 1:
-        cur = win.group.screen if win.group and win.group.screen else qtile.current_screen
-        idx = screens.index(cur)
-        _move_to_screen(qtile, (idx + direction) % len(screens), win)
-    elif direction < 0:
-        qtile.current_layout.shuffle_left()
-    else:
-        qtile.current_layout.shuffle_right()
+    if win is None:
+        return
+    screens = list(qtile.screens)
+    if len(screens) < 2:
+        if direction < 0:
+            qtile.current_layout.shuffle_left()
+        else:
+            qtile.current_layout.shuffle_right()
+        return
+    cur = win.group.screen if win.group and win.group.screen else qtile.current_screen
+    idx = screens.index(cur)
+    _move_window_to_screen(qtile, (idx + direction) % len(screens), win)
+
+
+def _fix_screen_workspaces(qtile):
+    """Pastikan tiap layar menampilkan workspace miliknya sendiri setelah reload/hotplug."""
+    for scr in qtile.screens:
+        allowed = _allowed_workspaces(scr.index)
+        if not allowed:
+            continue
+        if scr.group is not None and scr.group.name in allowed:
+            continue
+        for name in allowed:
+            group = qtile.groups_map.get(name)
+            if group is not None and group.screen is None:
+                scr.set_group(group, warp=False)
+                break
+
+
+@hook.subscribe.startup
+def _workspace_startup():
+    _fix_screen_workspaces(qtile)
+
+
+@hook.subscribe.screens_reconfigured
+def _workspace_screens_reconfigured():
+    _fix_screen_workspaces(qtile)
 
 
 keys = [
@@ -143,8 +185,10 @@ keys = [
     Key([mod], "space", lazy.layout.next(), desc="Move window focus to other window"),
     # Move windows between left/right columns or move up/down in current stack.
     # Moving out of range in Columns layout will create new column.
-    Key([mod, "shift"], "Left", lazy.function(_move_or_shuffle, -1), desc="Shuffle kiri / floating pindah ke monitor kiri"),
-    Key([mod, "shift"], "Right", lazy.function(_move_or_shuffle, 1), desc="Shuffle kanan / floating pindah ke monitor kanan"),
+    # Pindahkan jendela aktif (tiled maupun floating) ke monitor kiri/kanan.
+    # Kalau hanya ada satu monitor, tetap berfungsi sebagai shuffle layout.
+    Key([mod, "shift"], "Left", lazy.function(_move_window_to_adjacent_screen, -1), desc="Pindahkan jendela ke monitor kiri"),
+    Key([mod, "shift"], "Right", lazy.function(_move_window_to_adjacent_screen, 1), desc="Pindahkan jendela ke monitor kanan"),
     Key([mod, "shift"], "Down", lazy.layout.shuffle_down(), desc="Move window down"),
     Key([mod, "shift"], "Up", lazy.layout.shuffle_up(), desc="Move window up"),
     # Grow windows. If current window is on the edge of screen and direction
@@ -209,24 +253,42 @@ for vt in range(1, 8):
     )
 
 
-groups = [Group(i) for i in "1234567890"]
+# Label ala Pac-Man: workspace pertama tiap monitor = Pac-Man, sisanya pelet.
+PAC_MAN_LABEL = '<span foreground="#FFD54A">\U000f0baf</span>'  # Nerd Font md-pac_man
+PELLET_LABEL = '<span font_size="70%">●</span>'
+WORKSPACE_LABELS = {
+    "1": PAC_MAN_LABEL, "2": PELLET_LABEL, "3": PELLET_LABEL,
+    "4": PELLET_LABEL, "5": PELLET_LABEL, "6": PELLET_LABEL,
+    "7": PAC_MAN_LABEL, "8": PELLET_LABEL, "9": PELLET_LABEL, "0": PELLET_LABEL,
+}
+# 6 workspace untuk monitor utama (DVI) + 4 workspace untuk monitor kedua (HDMI).
+groups = [
+    *[
+        Group(name, label=WORKSPACE_LABELS[name], screen_affinity=0)
+        for name in PRIMARY_WORKSPACES
+    ],
+    *[
+        Group(name, label=WORKSPACE_LABELS[name], screen_affinity=1)
+        for name in SECONDARY_WORKSPACES
+    ],
+]
 
-for i in groups:
+# Tombol angka berlaku untuk workspace di monitor yang sedang aktif:
+# monitor utama punya 1-6, monitor kedua punya 1-4 (dipetakan ke grup 7-0).
+for key in "123456":
     keys.extend(
         [
-            # mod + angka = tampilkan workspace itu (di monitor asalnya)
             Key(
                 [mod],
-                i.name,
-                lazy.function(_switch_group, i.name),
-                desc=f"Workspace {i.name}",
+                key,
+                lazy.function(_switch_workspace, key),
+                desc=f"Workspace {key} di monitor aktif",
             ),
-            # mod + shift + angka = kirim jendela aktif ke workspace itu
             Key(
                 [mod, "shift"],
-                i.name,
-                lazy.function(_move_to_group, i.name),
-                desc=f"Kirim jendela ke workspace {i.name}",
+                key,
+                lazy.function(_move_window_to_workspace, key),
+                desc=f"Kirim jendela ke workspace {key} di monitor aktif",
             ),
         ]
     )
